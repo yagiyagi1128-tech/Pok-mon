@@ -1,0 +1,324 @@
+```html
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ポケモンChampions 対戦前スカウト＆6体一括解析</title>
+  <!-- ホーム画面追加（PWA / アプリ風全画面起動）用メタタグ -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="チャンピオンズ解析">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231e3a8a'/%3E%3Ccircle cx='64' cy='64' r='40' fill='none' stroke='%2360a5fa' stroke-width='8'/%3E%3Cline x1='64' y1='14' x2='64' y2='36' stroke='%2393c5fd' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='64' y1='92' x2='64' y2='114' stroke='%2393c5fd' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='14' y1='64' x2='36' y2='64' stroke='%2393c5fd' stroke-width='8' stroke-linecap='round'/%3E%3Cline x1='92' y1='64' x2='114' y2='64' stroke='%2393c5fd' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='64' cy='64' r='12' fill='%23ffffff'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231e3a8a'/%3E%3Ccircle cx='64' cy='64' r='40' fill='none' stroke='%2360a5fa' stroke-width='8'/%3E%3Ccircle cx='64' cy='64' r='12' fill='%23ffffff'/%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            champ: {
+              500: '#3b82f6',
+              600: '#2563eb',
+              900: '#1e3a8a',
+            },
+            mega: {
+              500: '#a855f7',
+              600: '#9333ea',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .drag-active { border-color: #3b82f6 !important; background-color: rgba(30, 58, 138, 0.25) !important; }
+    .stat-bar-fill { transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- HEADER: Title, Rule Switch (Single/Double), Data Tools    -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-md shadow-blue-900/40">
+          <i class="fa-solid fa-crosshairs text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-black tracking-tight text-white leading-tight flex items-center gap-1.5">
+            <span>ポケモンチャンピオンズ</span>
+            <span class="text-[10px] font-bold bg-blue-600/20 text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded">6体スカウト</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">見せ合い6体AI認識・種族値・技/持ち物/性格/能力ポイント 一括解析</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Rule Toggle: Single / Double -->
+        <div class="bg-slate-950 p-1 rounded-xl border border-slate-800 flex items-center text-xs font-bold">
+          <button id="btn-rule-single" onclick="setRule('single')" class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 bg-blue-600 text-white shadow">
+            <i class="fa-solid fa-user"></i> シングル
+          </button>
+          <button id="btn-rule-double" onclick="setRule('double')" class="px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-user-group"></i> ダブル
+          </button>
+        </div>
+
+        <!-- Battle Data Import Modal Button -->
+        <button onclick="openBattleDataModal()" class="bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-camera-retro"></i>
+          <span class="hidden sm:inline">バトルデータ取り込み</span>
+          <span class="sm:hidden">データ登録</span>
+        </button>
+
+        <!-- JSON Export/Import Button -->
+        <button onclick="openDataManageModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5" title="データ管理">
+          <i class="fa-solid fa-database"></i>
+        </button>
+
+        <!-- ホーム画面に追加＆設定ボタン -->
+        <button onclick="openInstallModal()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5" title="ホーム画面に追加する方法">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span class="hidden sm:inline">ホーム画面に追加</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- MAIN CONTENT                                              -->
+  <!-- ========================================================= -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- 1. IMAGE RECOGNITION & QUICK PRESETS PANEL -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <!-- Dropzone -->
+        <div id="dropzone" class="lg:col-span-7 border-2 border-dashed border-slate-700 hover:border-blue-500/70 bg-slate-950/70 rounded-xl p-3.5 transition flex flex-col sm:flex-row items-center justify-between gap-3 cursor-pointer">
+          <div class="flex items-center gap-3 text-center sm:text-left">
+            <div class="w-11 h-11 rounded-xl bg-blue-950/80 border border-blue-800/60 flex items-center justify-center text-blue-400 shrink-0">
+              <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-100">見せ合い画面のスクショ・写真から相手6体を一括認識</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">ドラッグ＆ドロップ / <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-slate-300 font-mono text-[10px]">Ctrl+V</kbd> 貼付 / ファイル選択 / カメラ撮影</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-center">
+            <label class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-pointer transition flex items-center gap-1.5 shadow-md">
+              <i class="fa-solid fa-image"></i> 画像を選択
+              <input type="file" id="team-img-input" accept="image/*" class="hidden" onchange="handleTeamImageFile(event)">
+            </label>
+            <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold px-3 py-2.5 rounded-xl cursor-pointer transition flex items-center gap-1.5 sm:hidden">
+              <i class="fa-solid fa-camera"></i> 撮影
+              <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleTeamImageFile(event)">
+            </label>
+          </div>
+        </div>
+
+        <!-- Sample Presets & Status -->
+        <div class="lg:col-span-5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i>テスト用サンプル6体</span>
+            <span id="ai-status-badge" class="hidden text-xs font-bold text-blue-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-notch fa-spin"></i> AI解析中...
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="loadSampleTeam('single')" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-user text-blue-400"></i> シングル環境サンプル
+            </button>
+            <button onclick="loadSampleTeam('double')" class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-user-group text-purple-400"></i> ダブル環境サンプル
+            </button>
+          </div>
+          <!-- Quick 6-Slot Editor Bar -->
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1" id="quick-slot-bar">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. QUICK SPEED RANKING BAR (6 POKEMON SORTED BY BASE SPEED) -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black px-2 py-0.5 rounded tracking-wider">素早さ順</span>
+          <h3 class="text-xs font-bold text-slate-200">相手6体 素早さランキング（Lv.50・能力ポイント0〜32基準）</h3>
+        </div>
+        <div class="text-[11px] text-slate-400 font-mono">
+          <span class="text-rose-400 font-bold">最速</span>(32振り+補正) / <span class="text-amber-300 font-bold">準速</span>(32振り) / <span class="text-slate-300 font-bold">無振り</span>(0振り)
+        </div>
+      </div>
+      <div id="speed-ranking-bar" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- 3. 6-POKEMON DETAILED CARDS GRID -->
+    <section>
+      <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- 6 Detailed Pokemon Cards rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: POKEMON SLOT MANUAL EDIT / SEARCH                -->
+  <!-- ========================================================= -->
+  <div id="slot-edit-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-blue-400"></i>
+          <span>スロット <span id="edit-slot-num">1</span> のポケモンを変更</span>
+        </h3>
+        <button onclick="closeSlotEditModal()" class="text-slate-400 hover:text-white px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="text-[11px] font-bold text-slate-400 block mb-1">ポケモン名で検索（未登録名もEnterでAI補完可能）</label>
+        <div class="flex gap-2">
+          <input type="text" id="slot-search-input" placeholder="例: ガブリアス、サーフゴー..." oninput="filterSlotPokemonList()" onkeydown="if(event.key==='Enter') selectCustomPokemonName()" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+          <button onclick="selectCustomPokemonName()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap">決定/AI補完</button>
+        </div>
+      </div>
+      <div id="slot-pokemon-list" class="max-h-64 overflow-y-auto grid grid-cols-2 gap-1.5 pr-1">
+        <!-- Filtered DB list -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: BATTLE DATA SCREENSHOT IMPORT & MANUAL EDITOR    -->
+  <!-- ========================================================= -->
+  <div id="battle-data-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+            <i class="fa-solid fa-camera-retro text-indigo-400"></i>
+            <span>ゲーム内「バトルデータ」取り込み・登録</span>
+          </h3>
+          <p class="text-[11px] text-slate-400">バトルデータ画面のスクショをAIで読み取り、ブラウザ内に保存して優先表示します</p>
+        </div>
+        <button onclick="closeBattleDataModal()" class="text-slate-400 hover:text-white text-lg px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <!-- Target Pokemon & Rule -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="text-[11px] font-bold text-slate-400 block mb-1">対象ポケモン名</label>
+            <input type="text" id="bd-poke-name" list="bd-poke-datalist" placeholder="例: ガブリアス" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-bold focus:border-indigo-500 focus:outline-none">
+            <datalist id="bd-poke-datalist"></datalist>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-400 block mb-1">登録ルール</label>
+            <select id="bd-rule-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-bold">
+              <option value="single">シングル</option>
+              <option value="double">ダブル</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Screenshot Upload for Battle Data -->
+        <div class="bg-indigo-950/30 border border-indigo-500/30 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-xs text-indigo-200">
+            <p class="font-bold"><i class="fa-solid fa-robot mr-1"></i>バトルデータ画面のスクショから自動読み取り</p>
+            <p class="text-[11px] text-indigo-300/80">技・持ち物・性格・能力ポイントが写った画像を選択してください</p>
+          </div>
+          <label class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer transition shrink-0 flex items-center gap-1.5">
+            <i class="fa-solid fa-upload"></i> スクショを読み取る
+            <input type="file" id="bd-img-input" accept="image/*" class="hidden" onchange="handleBattleDataScreenshot(event)">
+          </label>
+        </div>
+        <div id="bd-ai-loading" class="hidden text-xs font-bold text-indigo-400 flex items-center gap-2">
+          <i class="fa-solid fa-circle-notch fa-spin"></i> バトルデータ画像をAIで解析中...
+        </div>
+
+        <!-- Editable Natures & Point Spreads TOP 3 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-amber-300">性格 採用率 TOP 3 (性格名 / %)</div>
+            <div id="bd-natures-inputs" class="space-y-1"></div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-purple-300">能力ポイント配分 TOP 3 (配分例: 攻撃32 素早32 HP2 / %)</div>
+            <div id="bd-spreads-inputs" class="space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Editable Moves & Items TOP 10 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-blue-300 flex items-center justify-between">
+              <span>技使用率 TOP 10 (技名 / %)</span>
+            </div>
+            <div id="bd-moves-inputs" class="space-y-1"></div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-emerald-300 flex items-center justify-between">
+              <span>持ち物採用率 TOP 10 (持ち物名 / %)</span>
+            </div>
+            <div id="bd-items-inputs" class="space-y-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button onclick="clearBattleDataForm()" class="text-xs text-slate-400 hover:text-white font-bold px-3 py-2 rounded-lg">フォームをクリア</button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeBattleDataModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-4 py-2 rounded-xl">キャンセル</button>
+          <button onclick="saveBattleData()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-5 py-2 rounded-xl shadow">保存して反映</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: DATA MANAGEMENT (JSON EXPORT / IMPORT)           -->
+  <!-- ========================================================= -->
+  <div id="data-manage-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+          <i class="fa-solid fa-database text-blue-400"></i> 登録済みバトルデータ管理
+        </h3>
+        <button onclick="closeDataManageModal()" class="text-slate-400 hover:text-white px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="text-xs text-slate-300 space-y-1">
+        <p>現在ブラウザ内に登録されているバトルデータ件数: <span id="custom-data-count" class="font-mono font-bold text-indigo-400">0</span> 件</p>
+        <p class="text-[11px] text-slate-400">他の端末への移行やバックアップにデータ保存・読み込みを利用できます。</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="exportCustomDataJSON()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-download"></i> バックアップ保存
+        </button>
+        <label class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold py-2.5 px-3 rounded-xl cursor-pointer flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-upload"></i> バックアップ読込
+          <input type="file" accept="application/json" class="hidden" onchange="importCustomDataJSON(event)">
+        </label>
+      </div>
+      <div class="pt-2 border-t border-slate-800
